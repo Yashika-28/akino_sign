@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as pdfjsLib from 'pdfjs-dist';
 import type { PdfPageMeta, PlacedOverlay } from '../types';
-import { renderPdfPageToCanvas } from '../utils/pdfEngine';
+import { cancelCanvasRender, renderPdfPageToCanvas } from '../utils/pdfEngine';
 import { OverlayItem } from './OverlayItem';
 
 interface PdfPageCanvasProps {
@@ -42,43 +42,25 @@ export function PdfPageCanvas({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
-  const pageWidthPx = Math.round(baseDisplayWidth * zoom);
-  const pageHeightPx = Math.round((meta.height / meta.width) * pageWidthPx);
+  const pageWidthPx = Math.max(220, Math.round(baseDisplayWidth * zoom));
+  const pageHeightPx = Math.max(220, Math.round((meta.height / meta.width) * pageWidthPx));
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    let activeTask: pdfjsLib.RenderTask | null = null;
     let isCancelled = false;
 
-    const run = async () => {
-      try {
-        activeTask = await renderPdfPageToCanvas(
-          pdfJsDoc,
-          meta.pageIndex,
-          canvas,
-          pageWidthPx
-        );
-      } catch (err) {
-        // Ignore expected render cancellation when zoom changes quickly
-        if (!isCancelled && !(err instanceof Error && err.name === 'RenderingCancelledException')) {
-          console.error('Page render error:', err);
-        }
+    renderPdfPageToCanvas(pdfJsDoc, meta.pageIndex, canvas, pageWidthPx).catch((err) => {
+      // Ignore expected render cancellations during zoom/switch/StrictMode
+      if (!isCancelled && !(err instanceof Error && err.name === 'RenderingCancelledException')) {
+        console.error('Page render error:', err);
       }
-    };
-
-    run();
+    });
 
     return () => {
       isCancelled = true;
-      if (activeTask) {
-        try {
-          activeTask.cancel();
-        } catch {
-          // noop
-        }
-      }
+      cancelCanvasRender(canvas);
     };
   }, [pdfJsDoc, meta.pageIndex, pageWidthPx]);
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type * as pdfjsLib from 'pdfjs-dist';
 import type { PdfPageMeta } from '../types';
-import { renderPdfPageToCanvas } from '../utils/pdfEngine';
+import { cancelCanvasRender, renderPdfPageToCanvas } from '../utils/pdfEngine';
 
 interface PageThumbnailsProps {
   pdfJsDoc: pdfjsLib.PDFDocumentProxy;
@@ -30,26 +30,12 @@ function ThumbnailItem({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    let cancelled = false;
-    let activeTask: pdfjsLib.RenderTask | null = null;
-
-    renderPdfPageToCanvas(pdfJsDoc, pageIndex, canvas, 92)
-      .then((task) => {
-        activeTask = task;
-      })
-      .catch(() => {
-        // Ignore canceled renders during fast PDF switch
-      });
+    renderPdfPageToCanvas(pdfJsDoc, pageIndex, canvas, 92).catch(() => {
+      // Ignore canceled renders during fast PDF switch
+    });
 
     return () => {
-      cancelled = true;
-      if (cancelled && activeTask) {
-        try {
-          activeTask.cancel();
-        } catch {
-          // noop
-        }
-      }
+      cancelCanvasRender(canvas);
     };
   }, [pdfJsDoc, pageIndex]);
 

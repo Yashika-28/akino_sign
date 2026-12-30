@@ -52,6 +52,13 @@ export function AssetSidebar({
 
   return (
     <aside className="asset-sidebar" aria-label="Stock signatures and stamps">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        onChange={handleFileChange}
+        className="sr-only-input"
+      />
       <div className="sidebar-tabs" role="tablist">
         <button
           type="button"
@@ -74,6 +81,19 @@ export function AssetSidebar({
           <Stamp size={15} />
           <span>Stamps</span>
           <span className="tab-count">{stamps.length}</span>
+        </button>
+
+        {/* Compact upload button visible on mobile dock header */}
+        <button
+          type="button"
+          className="mobile-add-asset-btn"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isUploadingAsset}
+          title={`Add ${activeTab === 'signature' ? 'signature' : 'stamp'} image`}
+          aria-label={`Add ${activeTab === 'signature' ? 'signature' : 'stamp'} image`}
+        >
+          <ImagePlus size={16} />
+          <span>Add</span>
         </button>
       </div>
 
@@ -100,7 +120,7 @@ export function AssetSidebar({
               }}
               title={
                 hasPdf
-                  ? `Click or drag "${asset.name}" onto the PDF`
+                  ? `Tap or drag "${asset.name}" onto the PDF`
                   : `${asset.name} — upload a PDF to place`
               }
             >
@@ -129,13 +149,6 @@ export function AssetSidebar({
         </div>
 
         <div className="upload-box">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-            onChange={handleFileChange}
-            hidden
-          />
           <button
             type="button"
             className="upload-asset-btn"

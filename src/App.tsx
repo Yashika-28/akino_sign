@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as pdfjsLib from 'pdfjs-dist';
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Info,
+  Maximize2,
+  Minus,
+  Plus,
+  Redo2,
+  Undo2,
+  X,
+} from 'lucide-react';
 import type {
   AssetCategory,
   AssetItem,
@@ -237,15 +247,24 @@ export default function App() {
 
   const computeFitWidthZoom = useCallback(() => {
     const scroller = workspaceRef.current;
-    if (!scroller) return 1;
-    const avail = scroller.clientWidth - 88;
-    return Math.max(0.55, Math.min(1.25, Number((avail / BASE_PAGE_DISPLAY_WIDTH).toFixed(2))));
+    const isPhone = window.innerWidth <= 768;
+    const horizontalPadding = isPhone ? 24 : 88;
+    const rawAvail = scroller && scroller.clientWidth > 0
+      ? scroller.clientWidth - horizontalPadding
+      : isPhone
+        ? window.innerWidth - horizontalPadding
+        : window.innerWidth - 384;
+    const avail = Math.max(240, rawAvail);
+    return Math.max(0.35, Math.min(1.25, Number((avail / BASE_PAGE_DISPLAY_WIDTH).toFixed(2))));
   }, []);
 
   const openPdfFromBytes = useCallback(
     async (bytes: Uint8Array, name: string) => {
       try {
         const loaded = await loadPdfDocument(bytes);
+        // Set zoom synchronously BEFORE mounting canvases so Page 1 renders once at exact size
+        const initialZoom = computeFitWidthZoom();
+        setZoom(initialZoom);
         setPdfJsDoc(loaded.pdfJsDoc);
         setPdfBytes(loaded.rawBytes);
         setPages(loaded.pages);
@@ -258,8 +277,7 @@ export default function App() {
         pageRefs.current = {};
 
         window.requestAnimationFrame(() => {
-          setZoom(computeFitWidthZoom());
-          workspaceRef.current?.scrollTo({ top: 0 });
+          workspaceRef.current?.scrollTo({ top: 0, left: 0 });
         });
 
         showToast(
@@ -273,6 +291,20 @@ export default function App() {
     },
     [computeFitWidthZoom, showToast]
   );
+
+  // Re-fit page width cleanly on phone orientation change or significant viewport resize
+  useEffect(() => {
+    if (!pdfJsDoc) return;
+    let lastWidth = window.innerWidth;
+    const onResize = () => {
+      if (Math.abs(window.innerWidth - lastWidth) > 40) {
+        lastWidth = window.innerWidth;
+        setZoom(computeFitWidthZoom());
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [computeFitWidthZoom, pdfJsDoc]);
 
   const handleClosePdf = useCallback(() => {
     setPdfJsDoc(null);
@@ -696,6 +728,70 @@ export default function App() {
           </section>
         ) : (
           <section className="editor-area">
+            <div className="mobile-controls-bar" aria-label="Mobile document controls">
+              <div className="mobile-ctrl-group">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={handleUndo}
+                  disabled={undoStack.length === 0}
+                  aria-label="Undo"
+                >
+                  <Undo2 size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={handleRedo}
+                  disabled={redoStack.length === 0}
+                  aria-label="Redo"
+                >
+                  <Redo2 size={16} />
+                </button>
+              </div>
+
+              <span className="mobile-page-pill">
+                Page {activePageIndex + 1} / {pages.length}
+              </span>
+
+              <div className="mobile-ctrl-group">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.12).toFixed(2))))}
+                  disabled={zoom <= 0.35}
+                  aria-label="Zoom out"
+                >
+                  <Minus size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="zoom-readout"
+                  onClick={() => setZoom(computeFitWidthZoom())}
+                  aria-label="Fit width"
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.12).toFixed(2))))}
+                  disabled={zoom >= 2.2}
+                  aria-label="Zoom in"
+                >
+                  <Plus size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setZoom(computeFitWidthZoom())}
+                  aria-label="Fit page width"
+                >
+                  <Maximize2 size={14} />
+                </button>
+              </div>
+            </div>
+
             <PageThumbnails
               pdfJsDoc={pdfJsDoc}
               pages={pages}

@@ -115,8 +115,8 @@ export function Header({
             <button
               type="button"
               className="icon-btn"
-              onClick={() => onZoomChange(Math.max(0.4, Number((zoom - 0.15).toFixed(2))))}
-              disabled={zoom <= 0.4}
+              onClick={() => onZoomChange(Math.max(0.35, Number((zoom - 0.15).toFixed(2))))}
+              disabled={zoom <= 0.35}
               title="Zoom out"
               aria-label="Zoom out"
             >
@@ -125,8 +125,8 @@ export function Header({
             <button
               type="button"
               className="zoom-readout"
-              onClick={() => onZoomChange(1)}
-              title="Reset zoom to 100%"
+              onClick={onFitWidth}
+              title="Fit page width"
             >
               {Math.round(zoom * 100)}%
             </button>
@@ -157,24 +157,33 @@ export function Header({
         {hasPdf && (
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-ghost header-btn-back"
             onClick={onClosePdf}
             title="Go back to choose another PDF"
+            aria-label="Back to upload"
           >
             <ArrowLeft size={15} />
-            <span>Back</span>
+            <span className="btn-label-desktop">Back</span>
           </button>
         )}
 
-        <button type="button" className="btn btn-ghost" onClick={onUploadClick}>
+        <button
+          type="button"
+          className="btn btn-ghost header-btn-change"
+          onClick={onUploadClick}
+          title={hasPdf ? 'Change PDF' : 'Upload PDF'}
+          aria-label={hasPdf ? 'Change PDF' : 'Upload PDF'}
+        >
           <FileUp size={16} />
-          <span>{hasPdf ? 'Change PDF' : 'Upload PDF'}</span>
+          <span className={hasPdf ? 'btn-label-desktop' : ''}>
+            {hasPdf ? 'Change PDF' : 'Upload PDF'}
+          </span>
         </button>
 
         {hasPdf && (
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary header-btn-download"
             onClick={onExport}
             disabled={isExporting}
           >
@@ -183,7 +192,8 @@ export function Header({
             ) : (
               <Download size={16} />
             )}
-            <span>{isExporting ? 'Exporting…' : 'Download PDF'}</span>
+            <span className="btn-label-desktop">{isExporting ? 'Exporting…' : 'Download PDF'}</span>
+            <span className="btn-label-mobile">{isExporting ? '…' : 'Save'}</span>
             {!isExporting && overlayCount > 0 && (
               <span className="btn-count">{overlayCount}</span>
             )}

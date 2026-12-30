@@ -16,6 +16,7 @@ interface PdfPageCanvasProps {
   onSelectOverlay: (id: string | null) => void;
   onInteractionStart: () => void;
   onUpdateOverlay: (id: string, patch: Partial<PlacedOverlay>) => void;
+  onOverlayGestureActiveChange?: (active: boolean) => void;
   onDropAssetOnPage: (
     assetId: string,
     pageIndex: number,
@@ -36,14 +37,15 @@ export function PdfPageCanvas({
   onSelectOverlay,
   onInteractionStart,
   onUpdateOverlay,
+  onOverlayGestureActiveChange,
   onDropAssetOnPage,
 }: PdfPageCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
-  const pageWidthPx = Math.max(220, Math.round(baseDisplayWidth * zoom));
-  const pageHeightPx = Math.max(220, Math.round((meta.height / meta.width) * pageWidthPx));
+  const pageWidthPx = Math.max(120, Math.round(baseDisplayWidth * zoom));
+  const pageHeightPx = Math.max(80, Math.round((meta.height / meta.width) * pageWidthPx));
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -130,6 +132,7 @@ export function PdfPageCanvas({
               onSelect={() => onSelectOverlay(overlay.id)}
               onInteractionStart={onInteractionStart}
               onUpdate={(patch) => onUpdateOverlay(overlay.id, patch)}
+              onGestureActiveChange={onOverlayGestureActiveChange}
             />
           ))}
         </div>

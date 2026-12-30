@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  Check,
   Copy,
   Layers,
   RotateCcw,
@@ -18,6 +19,7 @@ interface SelectionToolbarProps {
   onBringForward: () => void;
   onSendBackward: () => void;
   onDelete: () => void;
+  onDone: () => void;
 }
 
 export function SelectionToolbar({
@@ -30,6 +32,7 @@ export function SelectionToolbar({
   onBringForward,
   onSendBackward,
   onDelete,
+  onDone,
 }: SelectionToolbarProps) {
   return (
     <div
@@ -129,6 +132,16 @@ export function SelectionToolbar({
           aria-label="Delete"
         >
           <Trash2 size={15} />
+        </button>
+        <button
+          type="button"
+          className="sel-done-btn"
+          onClick={onDone}
+          title="Done editing item"
+          aria-label="Done"
+        >
+          <Check size={14} />
+          <span>Done</span>
         </button>
       </div>
     </div>

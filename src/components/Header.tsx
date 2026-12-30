@@ -10,6 +10,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { MAX_ZOOM, MIN_ZOOM } from '../hooks/usePdfPinchZoom';
 
 interface HeaderProps {
   hasPdf: boolean;
@@ -115,8 +116,8 @@ export function Header({
             <button
               type="button"
               className="icon-btn"
-              onClick={() => onZoomChange(Math.max(0.35, Number((zoom - 0.15).toFixed(2))))}
-              disabled={zoom <= 0.35}
+              onClick={() => onZoomChange(Math.max(MIN_ZOOM, Number((zoom - 0.15).toFixed(2))))}
+              disabled={zoom <= MIN_ZOOM}
               title="Zoom out"
               aria-label="Zoom out"
             >
@@ -133,8 +134,8 @@ export function Header({
             <button
               type="button"
               className="icon-btn"
-              onClick={() => onZoomChange(Math.min(2.2, Number((zoom + 0.15).toFixed(2))))}
-              disabled={zoom >= 2.2}
+              onClick={() => onZoomChange(Math.min(MAX_ZOOM, Number((zoom + 0.15).toFixed(2))))}
+              disabled={zoom >= MAX_ZOOM}
               title="Zoom in"
               aria-label="Zoom in"
             >

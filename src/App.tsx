@@ -5,12 +5,14 @@ import {
   CheckCircle2,
   Info,
   Maximize2,
+  Minimize2,
   Minus,
   Plus,
   Redo2,
   Undo2,
   X,
 } from 'lucide-react';
+import { MAX_ZOOM, MIN_ZOOM, usePdfPinchZoom } from './hooks/usePdfPinchZoom';
 import type {
   AssetCategory,
   AssetItem,
@@ -58,6 +60,7 @@ export default function App() {
   const [stockAssets, setStockAssets] = useState<AssetItem[]>([]);
   const [customAssets, setCustomAssets] = useState<AssetItem[]>(() => loadSavedCustomAssets());
   const [activeTab, setActiveTab] = useState<AssetCategory>('signature');
+  const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
   const [isUploadingAsset, setIsUploadingAsset] = useState(false);
 
   const [pdfFileName, setPdfFileName] = useState<string>('');
@@ -78,9 +81,32 @@ export default function App() {
 
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const stackRef = useRef<HTMLDivElement | null>(null);
+  const mobileZoomReadoutRef = useRef<HTMLButtonElement | null>(null);
+  const isOverlayGestureActiveRef = useRef(false);
   const pageRefs = useRef<Record<number, HTMLElement | null>>({});
   const overlaysRef = useRef<PlacedOverlay[]>(overlays);
   const toastCounter = useRef(1);
+
+  const handleOverlayGestureActiveChange = useCallback((active: boolean) => {
+    isOverlayGestureActiveRef.current = active;
+  }, []);
+
+  const handleLiveZoomDisplay = useCallback((liveZoom: number) => {
+    if (mobileZoomReadoutRef.current) {
+      mobileZoomReadoutRef.current.textContent = `${Math.round(liveZoom * 100)}%`;
+    }
+  }, []);
+
+  usePdfPinchZoom({
+    workspaceRef,
+    stackRef,
+    zoom,
+    isOverlayGestureActiveRef,
+    enabled: Boolean(pdfJsDoc),
+    onLiveZoomDisplay: handleLiveZoomDisplay,
+    onCommitZoom: setZoom,
+  });
 
   useEffect(() => {
     overlaysRef.current = overlays;
@@ -248,15 +274,54 @@ export default function App() {
   const computeFitWidthZoom = useCallback(() => {
     const scroller = workspaceRef.current;
     const isPhone = window.innerWidth <= 768;
-    const horizontalPadding = isPhone ? 24 : 88;
+    const horizontalPadding = isPhone ? 20 : 88;
     const rawAvail = scroller && scroller.clientWidth > 0
       ? scroller.clientWidth - horizontalPadding
       : isPhone
         ? window.innerWidth - horizontalPadding
         : window.innerWidth - 384;
-    const avail = Math.max(240, rawAvail);
-    return Math.max(0.35, Math.min(1.25, Number((avail / BASE_PAGE_DISPLAY_WIDTH).toFixed(2))));
+    const avail = Math.max(180, rawAvail);
+    return Math.max(MIN_ZOOM, Math.min(1.25, Number((avail / BASE_PAGE_DISPLAY_WIDTH).toFixed(2))));
   }, []);
+
+  const computeFitPageZoom = useCallback(() => {
+    const scroller = workspaceRef.current;
+    const meta = pages[activePageIndex] ?? pages[0];
+    if (!meta) return computeFitWidthZoom();
+
+    const widthZoom = computeFitWidthZoom();
+    const isPhone = window.innerWidth <= 768;
+    const verticalPadding = isPhone ? 56 : 96;
+    const availH = scroller && scroller.clientHeight > 0
+      ? scroller.clientHeight - verticalPadding
+      : Math.max(240, window.innerHeight - 200);
+    const pageDisplayHeightAtUnitZoom = BASE_PAGE_DISPLAY_WIDTH * (meta.height / meta.width);
+    const heightZoom = availH / pageDisplayHeightAtUnitZoom;
+
+    return Math.max(
+      MIN_ZOOM,
+      Math.min(widthZoom, Number(heightZoom.toFixed(2)))
+    );
+  }, [activePageIndex, computeFitWidthZoom, pages]);
+
+  const handleToggleMobileFit = useCallback(() => {
+    const fitWidth = computeFitWidthZoom();
+    const fitPage = computeFitPageZoom();
+    // Toggle between fitting full page vertically and fitting full page width
+    if (Math.abs(zoom - fitPage) < 0.04 || fitPage >= fitWidth - 0.02) {
+      setZoom(fitWidth);
+    } else {
+      setZoom(fitPage);
+    }
+  }, [computeFitPageZoom, computeFitWidthZoom, zoom]);
+
+  const isNearFitWidth = useMemo(() => {
+    if (!pdfJsDoc) return false;
+    const isPhone = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const availW = (workspaceRef.current?.clientWidth || window.innerWidth) - (isPhone ? 20 : 88);
+    const fitW = Math.max(MIN_ZOOM, Math.min(1.25, availW / BASE_PAGE_DISPLAY_WIDTH));
+    return zoom >= fitW - 0.05;
+  }, [pdfJsDoc, zoom]);
 
   const openPdfFromBytes = useCallback(
     async (bytes: Uint8Array, name: string) => {
@@ -272,6 +337,7 @@ export default function App() {
         setActivePageIndex(0);
         setOverlays([]);
         setSelectedOverlayId(null);
+        setMobileLibraryOpen(false);
         setUndoStack([]);
         setRedoStack([]);
         pageRefs.current = {};
@@ -314,6 +380,7 @@ export default function App() {
     setActivePageIndex(0);
     setOverlays([]);
     setSelectedOverlayId(null);
+    setMobileLibraryOpen(false);
     setUndoStack([]);
     setRedoStack([]);
     setZoom(1);
@@ -706,14 +773,19 @@ export default function App() {
         onExport={handleExportPdf}
       />
 
-      <main className="studio-body">
+      <main className={`studio-body ${selectedOverlay ? 'has-selected-overlay' : ''}`}>
         <AssetSidebar
           assets={allAssets}
           hasPdf={Boolean(pdfJsDoc)}
           isUploadingAsset={isUploadingAsset}
           activeTab={activeTab}
+          mobileOpen={mobileLibraryOpen}
+          onMobileOpenChange={setMobileLibraryOpen}
           onTabChange={setActiveTab}
-          onPlaceAsset={(asset) => placeAsset(asset, activePageIndex)}
+          onPlaceAsset={(asset) => {
+            placeAsset(asset, activePageIndex);
+            setMobileLibraryOpen(false);
+          }}
           onUploadAsset={handleUploadCustomAsset}
           onDeleteCustomAsset={handleDeleteCustomAsset}
         />
@@ -758,25 +830,36 @@ export default function App() {
                 <button
                   type="button"
                   className="icon-btn"
-                  onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.12).toFixed(2))))}
-                  disabled={zoom <= 0.35}
+                  onClick={() =>
+                    setZoom((z) => {
+                      const step = z <= 0.6 ? 0.08 : z <= 1.2 ? 0.12 : 0.2;
+                      return Math.max(MIN_ZOOM, Number((z - step).toFixed(2)));
+                    })
+                  }
+                  disabled={zoom <= MIN_ZOOM}
                   aria-label="Zoom out"
                 >
                   <Minus size={15} />
                 </button>
                 <button
+                  ref={mobileZoomReadoutRef}
                   type="button"
                   className="zoom-readout"
-                  onClick={() => setZoom(computeFitWidthZoom())}
-                  aria-label="Fit width"
+                  onClick={handleToggleMobileFit}
+                  aria-label="Toggle fit page or width"
                 >
                   {Math.round(zoom * 100)}%
                 </button>
                 <button
                   type="button"
                   className="icon-btn"
-                  onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.12).toFixed(2))))}
-                  disabled={zoom >= 2.2}
+                  onClick={() =>
+                    setZoom((z) => {
+                      const step = z < 0.6 ? 0.08 : z < 1.2 ? 0.12 : 0.2;
+                      return Math.min(MAX_ZOOM, Number((z + step).toFixed(2)));
+                    })
+                  }
+                  disabled={zoom >= MAX_ZOOM}
                   aria-label="Zoom in"
                 >
                   <Plus size={15} />
@@ -784,10 +867,11 @@ export default function App() {
                 <button
                   type="button"
                   className="icon-btn"
-                  onClick={() => setZoom(computeFitWidthZoom())}
-                  aria-label="Fit page width"
+                  onClick={handleToggleMobileFit}
+                  title={isNearFitWidth ? 'Fit full page' : 'Fit page width'}
+                  aria-label={isNearFitWidth ? 'Fit full page' : 'Fit page width'}
                 >
-                  <Maximize2 size={14} />
+                  {isNearFitWidth ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                 </button>
               </div>
             </div>
@@ -805,7 +889,7 @@ export default function App() {
               ref={workspaceRef}
               onClick={() => setSelectedOverlayId(null)}
             >
-              <div className="pdf-stack">
+              <div className="pdf-stack" ref={stackRef}>
                 {pages.map((meta) => (
                   <PdfPageCanvas
                     key={meta.pageIndex}
@@ -819,9 +903,13 @@ export default function App() {
                     onRegisterRef={(idx, el) => {
                       pageRefs.current[idx] = el;
                     }}
-                    onSelectOverlay={setSelectedOverlayId}
+                    onSelectOverlay={(id) => {
+                      setSelectedOverlayId(id);
+                      if (id) setMobileLibraryOpen(false);
+                    }}
                     onInteractionStart={() => pushUndoSnapshot()}
                     onUpdateOverlay={updateOverlayLive}
+                    onOverlayGestureActiveChange={handleOverlayGestureActiveChange}
                     onDropAssetOnPage={handleDropAssetOnPage}
                   />
                 ))}
@@ -839,6 +927,7 @@ export default function App() {
                 onBringForward={() => handleReorderSelected('front')}
                 onSendBackward={() => handleReorderSelected('back')}
                 onDelete={handleDeleteSelected}
+                onDone={() => setSelectedOverlayId(null)}
               />
             )}
           </section>

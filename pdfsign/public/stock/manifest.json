@@ -1,0 +1,24 @@
+{
+  "signatures": [
+    {
+      "id": "akino-sig-full",
+      "name": "S K Sharma Signature",
+      "file": "/stock/signatures/sk-sharma-signature.png",
+      "defaultWidth": 170
+    },
+    {
+      "id": "akino-sig-initials",
+      "name": "S K Sharma Initials",
+      "file": "/stock/signatures/sh-initials.png",
+      "defaultWidth": 115
+    }
+  ],
+  "stamps": [
+    {
+      "id": "akino-stamp-company",
+      "name": "Akino Engineering Stamp",
+      "file": "/stock/stamps/akino-company-stamp.png",
+      "defaultWidth": 140
+    }
+  ]
+}

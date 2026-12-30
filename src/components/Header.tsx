@@ -176,7 +176,7 @@ export function Header({
           aria-label={hasPdf ? 'Change PDF' : 'Upload PDF'}
         >
           <FileUp size={16} />
-          <span className={hasPdf ? 'btn-label-desktop' : ''}>
+          <span className="btn-label-desktop">
             {hasPdf ? 'Change PDF' : 'Upload PDF'}
           </span>
         </button>
